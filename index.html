@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>餐秀项目组 · 工作进度管理系统</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#faf7f2;--bg-card:#fff;--bg-warm:#fef9f0;
+  --ink:#2c1810;--ink-light:#6b5344;--ink-muted:#a08978;
+  --accent:#c45c3c;--accent-light:#e8845f;--accent-bg:rgba(196,92,60,.08);
+  --green:#3a8a5c;--green-bg:rgba(58,138,92,.1);
+  --blue:#4a7fb5;--blue-bg:rgba(74,127,181,.1);
+  --gray:#8c8c8c;--gray-bg:rgba(140,140,140,.08);
+  --purple:#7c5cbf;--purple-bg:rgba(124,92,191,.1);
+  --gold:#b8860b;--gold-bg:rgba(184,134,11,.08);
+  --border:#e8ddd0;--border-light:#f0e8dc;
+  --shadow:0 2px 12px rgba(44,24,16,.06);
+  --shadow-hover:0 8px 32px rgba(44,24,16,.12);
+  --radius:10px;--radius-sm:6px;
+  --font-display:'Noto Serif SC',serif;
+  --font-body:'Noto Sans SC',sans-serif;
+}
+html{font-size:15px;scroll-behavior:smooth}
+body{font-family:var(--font-body);background:var(--bg);color:var(--ink);min-height:100vh;overflow-x:hidden}
+.app-shell{display:flex;min-height:100vh}
+.sidebar{width:240px;background:linear-gradient(180deg,#2c1810 0%,#3d2518 100%);color:#f0e8dc;position:fixed;top:0;left:0;height:100vh;z-index:100;display:flex;flex-direction:column;transition:transform .3s}
+.sidebar-brand{padding:28px 24px 20px;border-bottom:1px solid rgba(255,255,255,.08)}
+.sidebar-brand h1{font-family:var(--font-display);font-size:1.25rem;font-weight:700;letter-spacing:.05em;color:#f5ebe0}
+.sidebar-brand p{font-size:.72rem;color:rgba(240,232,220,.5);margin-top:4px;letter-spacing:.1em}
+.sidebar-nav{flex:1;padding:16px 12px;overflow-y:auto;display:flex;flex-direction:column}
+.nav-section{margin-bottom:20px}
+.nav-section-title{font-size:.65rem;text-transform:uppercase;letter-spacing:.15em;color:rgba(240,232,220,.35);padding:0 12px;margin-bottom:8px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--radius-sm);cursor:pointer;transition:all .2s;font-size:.85rem;color:rgba(240,232,220,.7);position:relative}
+.nav-item:hover{background:rgba(255,255,255,.06);color:#f0e8dc}
+.nav-item.active{background:rgba(196,92,60,.25);color:#f5ebe0}
+.nav-item.active::before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);width:3px;height:18px;background:var(--accent-light);border-radius:2px}
+.nav-icon{width:18px;height:18px;display:flex;align-items:center;justify-content:center;font-size:.9rem;flex-shrink:0}
+.nav-badge{margin-left:auto;font-size:.65rem;background:rgba(196,92,60,.5);color:#f5ebe0;padding:1px 7px;border-radius:10px}
+.main-content{margin-left:240px;flex:1;min-height:100vh;padding:0}
+.page-header{padding:28px 36px 20px;background:var(--bg-card);border-bottom:1px solid var(--border-light);position:sticky;top:0;z-index:50;backdrop-filter:blur(10px)}
+.page-header-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.page-title{font-family:var(--font-display);font-size:1.5rem;font-weight:700;color:var(--ink)}
+.page-subtitle{font-size:.8rem;color:var(--ink-muted);margin-top:2px}
+.page-body{padding:28px 36px 60px}
+.view{display:none}.view.active{display:block}
+/* Filter bar */
+.filter-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:20px;padding:12px 16px;background:var(--bg-card);border:1px solid var(--border-light);border-radius:var(--radius)}
+.filter-bar label{font-size:.78rem;color:var(--ink-muted);font-weight:500}
+.filter-bar select{padding:5px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-family:var(--font-body);font-size:.8rem;color:var(--ink);background:var(--bg);outline:none}
+.filter-bar select:focus{border-color:var(--accent)}
+/* Summary */
+.summary-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px}
+.summary-card{background:var(--bg-card);border:1px solid var(--border-light);border-radius:var(--radius);padding:20px 22px;position:relative;overflow:hidden;transition:all .25s}
+.summary-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-hover)}
+.summary-card::after{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.summary-card.total::after{background:var(--accent)}
+.summary-card.done::after{background:var(--green)}
+.summary-card.doing::after{background:var(--blue)}
+.summary-card.todo::after{background:var(--gray)}
+.summary-card .sc-label{font-size:.75rem;color:var(--ink-muted);margin-bottom:6px}
+.summary-card .sc-value{font-family:var(--font-display);font-size:2rem;font-weight:900;line-height:1}
+.summary-card.total .sc-value{color:var(--accent)}
+.summary-card.done .sc-value{color:var(--green)}
+.summary-card.doing .sc-value{color:var(--blue)}
+.summary-card.todo .sc-value{color:var(--gray)}
+.summary-card .sc-sub{font-size:.7rem;color:var(--ink-muted);margin-top:6px}
+/* Charts */
+.charts-row{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:28px}
+.chart-box{background:var(--bg-card);border:1px solid var(--border-light);border-radius:var(--radius);padding:20px}
+.chart-box h3{font-family:var(--font-display);font-size:.95rem;font-weight:600;margin-bottom:14px;color:var(--ink)}
+.chart-container{width:100%;height:320px}
+/* Members */
+.members-title{font-family:var(--font-display);font-size:1.1rem;font-weight:600;margin-bottom:16px}
+.members-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.member-card{background:var(--bg-card);border:1px solid var(--border-light);border-radius:var(--radius);padding:20px;cursor:pointer;transition:all .25s;position:relative;overflow:hidden}
+.member-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-hover);border-color:var(--accent)}
+.member-card .mc-avatar{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-size:1rem;font-weight:700;color:#fff;margin-bottom:12px}
+.member-card:nth-child(1) .mc-avatar{background:linear-gradient(135deg,#c45c3c,#e8845f)}
+.member-card:nth-child(2) .mc-avatar{background:linear-gradient(135deg,#4a7fb5,#6ba3d6)}
+.member-card:nth-child(3) .mc-avatar{background:linear-gradient(135deg,#3a8a5c,#5cb87a)}
+.member-card:nth-child(4) .mc-avatar{background:linear-gradient(135deg,#b8860b,#d4a843)}
+.member-card:nth-child(5) .mc-avatar{background:linear-gradient(135deg,#7c5cbf,#a07de0)}
+.member-card:nth-child(6) .mc-avatar{background:linear-gradient(135deg,#c45c8a,#e87faa)}
+.member-card .mc-name{font-family:var(--font-display);font-size:1.05rem;font-weight:600;margin-bottom:8px}
+.member-card .mc-stats{display:flex;gap:8px;flex-wrap:wrap}
+.mc-stat{font-size:.7rem;padding:2px 8px;border-radius:12px}
+.mc-stat.s-done{background:var(--green-bg);color:var(--green)}
+.mc-stat.s-doing{background:var(--blue-bg);color:var(--blue)}
+.mc-stat.s-todo{background:var(--gray-bg);color:var(--gray)}
+.mc-stat.s-routine{background:var(--purple-bg);color:var(--purple)}
+.mc-bar{margin-top:12px;height:4px;background:var(--border-light);border-radius:2px;overflow:hidden;display:flex}
+.mc-bar span{height:100%;transition:width .5s}
+.mc-bar .bar-done{background:var(--green)}.mc-bar .bar-doing{background:var(--blue)}.mc-bar .bar-todo{background:var(--gray)}.mc-bar .bar-routine{background:var(--purple)}
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 18px;border-radius:var(--radius-sm);border:none;cursor:pointer;font-family:var(--font-body);font-size:.8rem;font-weight:500;transition:all .2s}
+.btn-primary{background:var(--accent);color:#fff}.btn-primary:hover{background:var(--accent-light)}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--ink-light)}.btn-outline:hover{border-color:var(--accent);color:var(--accent)}
+.btn-success{background:var(--green);color:#fff}.btn-success:hover{opacity:.85}
+.btn-gold{background:var(--gold);color:#fff}.btn-gold:hover{opacity:.85}
+.btn-danger{background:#e74c3c;color:#fff}.btn-danger:hover{background:#c0392b}
+.btn-sm{padding:5px 12px;font-size:.72rem}
+.btn-group{display:flex;gap:8px;flex-wrap:wrap}
+/* Kanban */
+.kanban-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px}
+.kanban-back{display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--ink-muted);font-size:.85rem;transition:color .2s}
+.kanban-back:hover{color:var(--accent)}
+.kanban-board{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;align-items:start}
+.kanban-col{background:var(--bg-warm);border-radius:var(--radius);padding:14px;min-height:200px}
+.kanban-col-title{font-size:.8rem;font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:6px}
+.kanban-col-title .dot{width:8px;height:8px;border-radius:50%}
+.col-todo .dot{background:var(--gray)}.col-doing .dot{background:var(--blue)}.col-done .dot{background:var(--green)}.col-routine .dot{background:var(--purple)}
+.kanban-col-title .count{margin-left:auto;font-size:.7rem;color:var(--ink-muted)}
+.task-card{background:var(--bg-card);border:1px solid var(--border-light);border-radius:var(--radius-sm);padding:12px 14px;margin-bottom:8px;cursor:pointer;transition:all .2s;position:relative}
+.task-card:hover{box-shadow:var(--shadow);transform:translateY(-1px)}
+.task-card .tc-category{font-size:.65rem;color:var(--ink-muted);margin-bottom:4px}
+.task-card .tc-title{font-size:.82rem;font-weight:500;line-height:1.4}
+.task-card .tc-month{font-size:.65rem;color:var(--accent);margin-top:6px}
+.task-card .tc-attach{font-size:.6rem;color:var(--blue);margin-top:3px}
+.task-card .tc-deadline{font-size:.6rem;color:var(--gold);margin-top:2px}
+/* Personal timeline */
+.emp-section{margin-top:28px;background:var(--bg-card);border:1px solid var(--border-light);border-radius:var(--radius);padding:20px}
+.emp-section h3{font-family:var(--font-display);font-size:1rem;font-weight:600;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.emp-timeline{position:relative;padding-left:24px}
+.emp-timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:2px;background:var(--border)}
+.emp-tl-item{position:relative;margin-bottom:14px;padding-left:16px}
+.emp-tl-item::before{content:'';position:absolute;left:-20px;top:4px;width:10px;height:10px;border-radius:50%;border:2px solid var(--bg)}
+.emp-tl-item.s-done::before{background:var(--green)}.emp-tl-item.s-doing::before{background:var(--blue)}.emp-tl-item.s-todo::before{background:var(--gray)}.emp-tl-item.s-routine::before{background:var(--purple)}
+.emp-tl-item .etl-title{font-size:.82rem;font-weight:500}.emp-tl-item .etl-cat{font-size:.68rem;color:var(--ink-muted)}
+.emp-tl-item .etl-status{display:inline-block;font-size:.6rem;padding:1px 6px;border-radius:8px;margin-left:6px}
+/* Countdown */
+.countdown-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.cd-card{padding:14px;background:var(--bg-warm);border-radius:var(--radius-sm);border-left:3px solid var(--gold)}
+.cd-card .cd-title{font-size:.8rem;font-weight:500;margin-bottom:4px}
+.cd-card .cd-detail{font-size:.7rem;color:var(--ink-muted)}
+.cd-card .cd-time{font-size:.75rem;color:var(--gold);font-weight:600;margin-top:6px}
+.cd-card.overdue{border-left-color:#e74c3c}.cd-card.overdue .cd-time{color:#e74c3c}
+/* Modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(44,24,16,.4);backdrop-filter:blur(4px);z-index:200;display:none;align-items:center;justify-content:center}
+.modal-overlay.show{display:flex}
+.modal{background:var(--bg-card);border-radius:12px;width:580px;max-width:94vw;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(44,24,16,.2);animation:modalIn .25s ease}
+@keyframes modalIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.modal-head{padding:20px 24px 16px;border-bottom:1px solid var(--border-light);display:flex;align-items:center;justify-content:space-between}
+.modal-head h3{font-family:var(--font-display);font-size:1.05rem;font-weight:600}
+.modal-close{width:28px;height:28px;border-radius:50%;border:none;background:transparent;cursor:pointer;font-size:1.1rem;color:var(--ink-muted);display:flex;align-items:center;justify-content:center;transition:all .2s}
+.modal-close:hover{background:var(--accent-bg);color:var(--accent)}
+.modal-body{padding:20px 24px}
+.form-group{margin-bottom:14px}
+.form-group label{display:block;font-size:.75rem;font-weight:500;color:var(--ink-light);margin-bottom:5px}
+.form-group select,.form-group input,.form-group textarea{width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);font-family:var(--font-body);font-size:.85rem;color:var(--ink);background:var(--bg);transition:border-color .2s;outline:none}
+.form-group select:focus,.form-group input:focus,.form-group textarea:focus{border-color:var(--accent)}
+.form-group textarea{resize:vertical;min-height:60px}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.modal-foot{padding:14px 24px 20px;display:flex;justify-content:flex-end;gap:10px}
+/* Attachments */
+.attach-zone{border:2px dashed var(--border);border-radius:var(--radius-sm);padding:16px;text-align:center;cursor:pointer;transition:all .2s;position:relative}
+.attach-zone:hover{border-color:var(--accent);background:var(--accent-bg)}
+.attach-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
+.attach-zone p{font-size:.78rem;color:var(--ink-muted)}
+.attach-list{margin-top:8px;display:flex;flex-direction:column;gap:4px}
+.attach-item{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--bg);border-radius:var(--radius-sm);font-size:.75rem}
+.attach-item .ai-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-light)}
+.attach-item .ai-size{color:var(--ink-muted);font-size:.65rem}
+.attach-item .ai-remove{cursor:pointer;color:#e74c3c;font-size:.8rem;padding:0 4px}
+.attach-item .ai-download{cursor:pointer;color:var(--blue);font-size:.7rem;text-decoration:underline}
+/* Summary modal */
+.summary-box{background:var(--bg);border:1px solid var(--border-light);border-radius:var(--radius-sm);padding:16px;font-size:.82rem;line-height:1.7;white-space:pre-wrap;max-height:55vh;overflow-y:auto}
+.summary-box h4{font-family:var(--font-display);margin-bottom:8px}
+/* Transfer */
+.transfer-row{display:flex;align-items:center;gap:8px;margin-top:4px}
+.transfer-row select{flex:1}
+/* Timeline view */
+.timeline-controls{display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap;align-items:center}
+.tl-month-btn{padding:6px 16px;border-radius:20px;border:1px solid var(--border);background:var(--bg-card);cursor:pointer;font-size:.8rem;font-family:var(--font-body);color:var(--ink-light);transition:all .2s}
+.tl-month-btn.active,.tl-month-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.timeline-list{position:relative;padding-left:30px}
+.timeline-list::before{content:'';position:absolute;left:10px;top:0;bottom:0;width:2px;background:var(--border)}
+.tl-item{position:relative;margin-bottom:16px;padding-left:20px}
+.tl-item::before{content:'';position:absolute;left:-24px;top:6px;width:12px;height:12px;border-radius:50%;border:2px solid var(--bg);z-index:1}
+.tl-item.s-done::before{background:var(--green)}.tl-item.s-doing::before{background:var(--blue)}.tl-item.s-todo::before{background:var(--gray)}.tl-item.s-routine::before{background:var(--purple)}
+.tl-item .tl-card{background:var(--bg-card);border:1px solid var(--border-light);border-radius:var(--radius-sm);padding:12px 16px}
+.tl-item .tl-meta{display:flex;gap:8px;align-items:center;margin-bottom:4px}
+.tl-status{display:inline-block;font-size:.65rem;padding:1px 7px;border-radius:10px}
+.tl-status.st-done{background:var(--green-bg);color:var(--green)}.tl-status.st-doing{background:var(--blue-bg);color:var(--blue)}.tl-status.st-todo{background:var(--gray-bg);color:var(--gray)}.tl-status.st-routine{background:var(--purple-bg);color:var(--purple)}
+.tl-item .tl-title{font-size:.85rem;font-weight:500}.tl-item .tl-cat{font-size:.7rem;color:var(--ink-muted);margin-top:2px}
+/* Search */
+.search-bar{position:relative}
+.search-bar input{width:100%;padding:8px 12px 8px 32px;border:1px solid var(--border);border-radius:var(--radius-sm);font-family:var(--font-body);font-size:.82rem;color:var(--ink);background:var(--bg);outline:none;transition:border-color .2s}
+.search-bar input:focus{border-color:var(--accent)}
+.search-bar::before{content:'&#128269;';position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:.8rem;color:var(--ink-muted);pointer-events:none}
+.search-icon{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:.82rem;color:var(--ink-muted);pointer-events:none}
+.search-results{margin-top:8px}
+.search-results .task-card{margin-bottom:6px}
+/* Memo */
+.memo-section{margin-top:28px;background:var(--bg-card);border:1px solid var(--border-light);border-radius:var(--radius);padding:20px}
+.memo-section h3{font-family:var(--font-display);font-size:1rem;font-weight:600;margin-bottom:16px;display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+.memo-input-area{display:flex;gap:10px;margin-bottom:16px}
+.memo-input-area textarea{flex:1;padding:10px 14px;border:1px solid var(--border);border-radius:var(--radius-sm);font-family:var(--font-body);font-size:.82rem;color:var(--ink);background:var(--bg);outline:none;resize:vertical;min-height:70px;transition:border-color .2s}
+.memo-input-area textarea:focus{border-color:var(--accent)}
+.memo-input-area .memo-actions{display:flex;flex-direction:column;gap:6px}
+.memo-todo-list{list-style:none}
+.memo-todo-item{display:flex;align-items:flex-start;gap:8px;padding:8px 12px;background:var(--bg);border-radius:var(--radius-sm);margin-bottom:6px;transition:all .2s;border:1px solid transparent}
+.memo-todo-item:hover{border-color:var(--border)}
+.memo-todo-item.completed{opacity:.5;text-decoration:line-through}
+.memo-todo-item input[type=checkbox]{margin-top:3px;cursor:pointer;accent-color:var(--accent)}
+.memo-todo-item .mti-text{flex:1;font-size:.82rem;line-height:1.5}
+.memo-todo-item .mti-remove{cursor:pointer;color:var(--ink-muted);font-size:.75rem;padding:2px 4px;opacity:0;transition:opacity .2s}
+.memo-todo-item:hover .mti-remove{opacity:1}
+.memo-todo-item .mti-remove:hover{color:#e74c3c}
+.memo-completed-section{margin-top:12px;border-top:1px solid var(--border-light);padding-top:10px}
+.memo-completed-toggle{font-size:.75rem;color:var(--ink-muted);cursor:pointer;margin-bottom:8px;display:flex;align-items:center;gap:4px}
+.memo-import-bar{display:flex;gap:8px;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--border-light)}
+/* Collapsible */
+.collapsible-header{cursor:pointer;user-select:none;display:flex;align-items:center;gap:8px}
+.collapsible-header .arrow{transition:transform .2s;font-size:.7rem}
+.collapsible-header.collapsed .arrow{transform:rotate(-90deg)}
+.collapsible-body{overflow:hidden;transition:max-height .3s ease}
+.collapsible-body.hidden{max-height:0!important;padding-top:0;padding-bottom:0}
+/* Attachment gallery */
+.attach-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-top:10px}
+.attach-gallery-item{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg);border-radius:var(--radius-sm);font-size:.75rem;border:1px solid var(--border-light)}
+.attach-gallery-item .agi-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.attach-gallery-item .agi-task{font-size:.65rem;color:var(--ink-muted)}
+.attach-gallery-item .agi-download{cursor:pointer;color:var(--blue);text-decoration:underline;white-space:nowrap}
+/* AI config */
+.ai-config-row{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.ai-config-row input{flex:1;min-width:150px;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-family:var(--font-body);font-size:.78rem;color:var(--ink);background:var(--bg);outline:none}
+.ai-config-row input:focus{border-color:var(--accent)}
+.ai-loading{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* Utility */
+.fade-in{animation:fadeIn .4s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.empty-state{text-align:center;padding:40px;color:var(--ink-muted);font-size:.85rem}
+/* Responsive */
+@media(max-width:1024px){.sidebar{transform:translateX(-100%)}.sidebar.open{transform:translateX(0)}.main-content{margin-left:0}.summary-grid{grid-template-columns:repeat(2,1fr)}.charts-row{grid-template-columns:1fr}.members-grid{grid-template-columns:repeat(2,1fr)}.kanban-board{grid-template-columns:repeat(2,1fr)}.page-header{padding:20px 20px 16px}.page-body{padding:20px}}
+@media(max-width:640px){.summary-grid{grid-template-columns:1fr}.members-grid{grid-template-columns:1fr}.kanban-board{grid-template-columns:1fr}.form-row{grid-template-columns:1fr}}
+.mobile-toggle{display:none;position:fixed;top:16px;left:16px;z-index:150;width:36px;height:36px;border-radius:8px;border:none;background:var(--accent);color:#fff;font-size:1.1rem;cursor:pointer}
+@media(max-width:1024px){.mobile-toggle{display:flex;align-items:center;justify-content:center}}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+</style>
+</head>
+<body>
+<button class="mobile-toggle" onclick="document.querySelector('.sidebar').classList.toggle('open')">&#9776;</button>
+<div class="app-shell">
+<!-- SIDEBAR -->
+<nav class="sidebar">
+  <div class="sidebar-brand"><h1>餐秀项目组</h1><p>工作进度管理系统</p></div>
+  <div class="sidebar-nav">
+    <div class="nav-section">
+      <div class="nav-section-title">导航</div>
+      <div class="nav-item active" data-view="dashboard" onclick="switchView('dashboard')"><span class="nav-icon">&#9632;</span>仪表盘</div>
+      <div class="nav-item" data-view="timeline" onclick="switchView('timeline')"><span class="nav-icon">&#9670;</span>时间线</div>
+    </div>
+    <div class="nav-section">
+      <div class="nav-section-title">团队成员</div>
+      <div id="sidebar-members"></div>
+    </div>
+    <div class="nav-section" style="margin-top:auto;padding-top:12px;border-top:1px solid rgba(255,255,255,.06)">
+      <div class="nav-item" onclick="exportExcel()"><span class="nav-icon">&#9783;</span>导出 Excel</div>
+      <div class="nav-item" onclick="exportJSON()"><span class="nav-icon">&#8681;</span>导出 JSON</div>
+      <div class="nav-item" onclick="resetData()"><span class="nav-icon">&#8635;</span>重置数据</div>
+    </div>
+  </div>
+</nav>
+<main class="main-content">
+<!-- DASHBOARD VIEW -->
+<div class="view active" id="view-dashboard">
+  <div class="page-header">
+    <div class="page-header-row">
+      <div><h2 class="page-title">仪表盘</h2><p class="page-subtitle">餐秀项目组工作全局概览</p></div>
+      <div class="btn-group">
+        <button class="btn btn-outline btn-sm" onclick="exportExcelFiltered()">&#9783; 导出当前筛选</button>
+      </div>
+    </div>
+  </div>
+  <div class="page-body fade-in">
+    <div class="filter-bar" id="dashboard-filter">
+      <label>搜索：</label>
+      <input type="text" id="filter-search" placeholder="输入关键词搜索任务..." oninput="renderDashboard()" style="padding:5px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-family:var(--font-body);font-size:.8rem;color:var(--ink);background:var(--bg);outline:none;width:160px">
+      <label style="margin-left:8px">月份：</label>
+      <select id="filter-month" onchange="renderDashboard()">
+        <option value="all">全部月份</option>
+        <option value="3月">3月</option>
+        <option value="4月">4月</option>
+      </select>
+      <label style="margin-left:12px">成员筛选：</label>
+      <select id="filter-member" onchange="renderDashboard()">
+        <option value="all">全部成员</option>
+      </select>
+      <label style="margin-left:12px">状态筛选：</label>
+      <select id="filter-status" onchange="renderDashboard()">
+        <option value="all">全部状态</option>
+        <option value="已完成">已完成</option>
+        <option value="进行中">进行中</option>
+        <option value="未开始">未开始</option>
+        <option value="常态化">常态化</option>
+      </select>
+    </div>
+    <div class="summary-grid" id="summary-cards"></div>
+    <div class="charts-row">
+      <div class="chart-box"><h3>任务状态分布</h3><div class="chart-container" id="chart-pie"></div></div>
+      <div class="chart-box"><h3>成员任务统计</h3><div class="chart-container" id="chart-bar"></div></div>
+    </div>
+    <div class="charts-row">
+      <div class="chart-box"><h3>月度对比</h3><div class="chart-container" id="chart-month"></div></div>
+      <div class="chart-box"><h3>工作分类分布 (Top 10)</h3><div class="chart-container" id="chart-category"></div></div>
+    </div>
+    <div class="members-title">团队成员</div>
+    <div class="members-grid" id="members-grid"></div>
+  </div>
+</div>
+<!-- EMPLOYEE VIEW -->
+<div class="view" id="view-employee">
+  <div class="page-header">
+    <div class="page-header-row">
+      <div><h2 class="page-title" id="emp-title">员工视图</h2><p class="page-subtitle" id="emp-subtitle">个人任务看板</p></div>
+      <div class="btn-group">
+        <button class="btn btn-outline btn-sm" onclick="openSummaryModal()">&#9998; 生成工作总结</button>
+        <button class="btn btn-outline btn-sm" onclick="exportExcelMember()">&#9783; 导出 Excel</button>
+        <button class="btn btn-primary btn-sm" onclick="openAddTask()">+ 新增任务</button>
+      </div>
+    </div>
+  </div>
+  <div class="page-body fade-in">
+    <div class="kanban-header">
+      <div class="kanban-back" onclick="switchView('dashboard')">&#8592; 返回仪表盘</div>
+      <div class="filter-bar" style="margin-bottom:0;flex:1;margin-left:16px">
+        <label>月份：</label>
+        <select id="emp-filter-month" onchange="renderEmployeeView()">
+          <option value="all">全部</option>
+          <option value="3月">3月</option>
+          <option value="4月">4月</option>
+        </select>
+        <input type="text" id="emp-search" placeholder="搜索任务..." oninput="renderEmployeeView()" style="margin-left:8px;padding:5px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-family:var(--font-body);font-size:.8rem;color:var(--ink);background:var(--bg);outline:none;width:140px">
+      </div>
+    </div>
+    <div class="kanban-board" id="kanban-board"></div>
+    <!-- Memo -->
+    <div class="memo-section" id="emp-memo-section">
+      <h3>&#128221; 备忘录</h3>
+      <div class="memo-input-area">
+        <textarea id="memo-input" placeholder="输入临时工作内容，例如：&#10;1. 联系供应商确认下午茶餐具到货时间&#10;2. 整理本周培训签到表&#10;&#10;点击「智能拆分」自动生成待办事项"></textarea>
+        <div class="memo-actions">
+          <button class="btn btn-primary btn-sm" onclick="parseMemoToTodos()" title="智能拆分为待办事项">智能拆分</button>
+          <button class="btn btn-outline btn-sm" onclick="addMemoRaw()" title="直接添加为单条待办">直接添加</button>
+        </div>
+      </div>
+      <div id="memo-todo-container"></div>
+      <div id="memo-completed-container"></div>
+      <div class="memo-import-bar" id="memo-import-bar" style="display:none">
+        <span style="font-size:.75rem;color:var(--ink-muted)">选中待办项可导入正式任务：</span>
+        <select id="memo-import-status" style="padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:.75rem"><option value="未开始">未开始</option><option value="进行中">进行中</option></select>
+        <select id="memo-import-month" style="padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:.75rem"><option value="4月">4月</option><option value="5月">5月</option><option value="6月">6月</option></select>
+        <button class="btn btn-primary btn-sm" onclick="importMemoToTasks()">导入选中项</button>
+      </div>
+    </div>
+    <!-- Attachments Gallery -->
+    <div class="emp-section" id="emp-attach-section">
+      <h3 class="collapsible-header" onclick="toggleCollapse('emp-attach-body',this)"><span class="arrow">&#9660;</span> &#128206; 附件清单</h3>
+      <div class="collapsible-body" id="emp-attach-body">
+        <div class="attach-gallery" id="emp-attach-gallery"></div>
+      </div>
+    </div>
+    <!-- Personal Timeline -->
+    <div class="emp-section" id="emp-timeline-section">
+      <h3>&#9670; 个人时间线</h3>
+      <div class="emp-timeline" id="emp-timeline"></div>
+    </div>
+    <!-- Countdown -->
+    <div class="emp-section" id="emp-countdown-section">
+      <h3>&#9200; 任务目标倒计时</h3>
+      <div class="countdown-grid" id="emp-countdown"></div>
+    </div>
+  </div>
+</div>
+<!-- TIMELINE VIEW -->
+<div class="view" id="view-timeline">
+  <div class="page-header">
+    <div class="page-header-row">
+      <div><h2 class="page-title">时间线</h2><p class="page-subtitle">按月份查看任务进展</p></div>
+      <button class="btn btn-outline btn-sm" onclick="exportExcelFiltered()">&#9783; 导出当前筛选</button>
+    </div>
+  </div>
+  <div class="page-body fade-in">
+    <div class="timeline-controls" id="tl-controls"></div>
+    <div class="timeline-list" id="tl-list"></div>
+  </div>
+</div>
+</main>
+</div>
+<!-- TASK MODAL -->
+<div class="modal-overlay" id="modal-overlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-head"><h3 id="modal-title">编辑任务</h3><button class="modal-close" onclick="closeModal()">&times;</button></div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group"><label>工作分类</label><input id="f-category" list="dl-categories" placeholder="输入或选择分类"><datalist id="dl-categories"></datalist></div>
+        <div class="form-group"><label>月份</label><select id="f-month"><option value="3月">3月</option><option value="4月">4月</option><option value="5月">5月</option><option value="6月">6月</option><option value="7月">7月</option><option value="8月">8月</option><option value="9月">9月</option><option value="10月">10月</option><option value="11月">11月</option><option value="12月">12月</option></select></div>
+      </div>
+      <div class="form-group"><label>任务明细</label><textarea id="f-detail" placeholder="描述具体任务内容"></textarea></div>
+      <div class="form-group"><label>进展详情</label><textarea id="f-progress" placeholder="当前进展说明"></textarea></div>
+      <div class="form-row">
+        <div class="form-group"><label>完成情况</label><select id="f-status"><option value="未开始">未开始</option><option value="进行中">进行中</option><option value="已完成">已完成</option><option value="常态化">常态化</option></select></div>
+        <div class="form-group"><label>截止日期 (可选)</label><input type="date" id="f-deadline"></div>
+      </div>
+      <div class="form-group"><label>成果 (可附链接)</label><textarea id="f-result" placeholder="成果描述或相关链接"></textarea></div>
+      <!-- Transfer -->
+      <div class="form-group" id="transfer-group" style="display:none">
+        <label>任务转交</label>
+        <div class="transfer-row">
+          <select id="f-transfer"><option value="">不转交</option></select>
+          <button class="btn btn-outline btn-sm" onclick="doTransfer()">确认转交</button>
+        </div>
+        <div style="font-size:.68rem;color:var(--ink-muted);margin-top:4px">选择成员后点击确认，任务将转交给该成员</div>
+      </div>
+      <!-- Attachments -->
+      <div class="form-group">
+        <label>附件上传</label>
+        <div class="attach-zone" id="attach-zone">
+          <input type="file" multiple onchange="handleFileUpload(event)">
+          <p>&#128206; 点击或拖放文件到此处上传</p>
+        </div>
+        <div class="attach-list" id="attach-list"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-danger" id="btn-delete" onclick="deleteTask()" style="margin-right:auto;display:none">删除</button>
+      <button class="btn btn-outline" onclick="closeModal()">取消</button>
+      <button class="btn btn-primary" onclick="saveTask()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-overlay" id="summary-overlay" onclick="if(event.target===this)closeSummaryModal()">
+  <div class="modal" style="width:660px">
+    <div class="modal-head"><h3>工作总结</h3><button class="modal-close" onclick="closeSummaryModal()">&times;</button></div>
+    <div class="modal-body">
+      <div class="form-row" style="margin-bottom:10px">
+        <div class="form-group" style="margin-bottom:0"><label>总结月份</label><select id="summary-month" onchange="generateSummary()"><option value="3月">3月</option><option value="4月">4月</option><option value="all">全部</option></select></div>
+        <div style="display:flex;align-items:flex-end;gap:8px">
+          <button class="btn btn-primary btn-sm" onclick="copySummary()">&#128203; 复制</button>
+          <button class="btn btn-outline btn-sm" onclick="downloadSummaryTxt()">&#8681; TXT</button>
+        </div>
+      </div>
+      <div class="ai-config-row">
+        <input type="text" id="ai-api-url" placeholder="AI API 地址 (OpenAI 兼容)" value="">
+        <input type="password" id="ai-api-key" placeholder="API Key" value="">
+        <select id="ai-model" style="padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:.78rem;background:var(--bg)">
+          <option value="gpt-4o-mini">gpt-4o-mini</option>
+          <option value="gpt-4o">gpt-4o</option>
+          <option value="gpt-3.5-turbo">gpt-3.5-turbo</option>
+          <option value="deepseek-chat">deepseek-chat</option>
+          <option value="qwen-turbo">qwen-turbo</option>
+        </select>
+        <button class="btn btn-gold btn-sm" onclick="aiGenerateSummary()" id="btn-ai-summary">AI 润色</button>
+      </div>
+      <div style="font-size:.65rem;color:var(--ink-muted);margin-bottom:10px">配置 AI API 后点击「AI 润色」，将基础总结发送给 AI 进行优化。支持 OpenAI、DeepSeek、通义千问等兼容接口。API Key 仅在浏览器本地使用，不会上传到其他服务。</div>
+      <div class="summary-box" id="summary-content"></div>
+    </div>
+  </div>
+</div>
+<script>
+/* ========== DATA ========== */
+const DEFAULT_DATA = [
+{id:'t001',owner:'陈舒桐',category:'常态化工作',detail:'餐品回访报告、售后等常态化工作',progress:'日常进行',status:'常态化',month:'',result:'',attachments:[],deadline:''},
+{id:'t002',owner:'陈舒桐',category:'标准流程制定',detail:'更新退票标准流程文件',progress:'已更新完成，部分待景区确认后推动执行',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t003',owner:'陈舒桐',category:'下午茶成本测算与分析',detail:'成本测算',progress:'已梳理下午茶涉及所有成本项、用量数据，汇总整体成本并测算保本销量',status:'已完成',month:'3月',result:'成本与上座率测算',attachments:[],deadline:''},
+{id:'t004',owner:'陈舒桐',category:'宋宴成本测算与分析',detail:'明确成本测算范围、方法',progress:'已按场次梳理宋宴一场、加场成本，测算保本销量、保本率',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t005',owner:'陈舒桐',category:'2026年度收支计划',detail:'完成财务2026年度餐秀收支计划报表',progress:'已核算各项成本，测算达到目标营收的接待任务量',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t006',owner:'陈舒桐',category:'成本核对与缩减',detail:'支出排查与成本优化',progress:'',status:'未开始',month:'4月',result:'',attachments:[],deadline:'2026-04-30'},
+{id:'t007',owner:'陈舒桐',category:'包场相关',detail:'协议拟定',progress:'制定包场协议、补充协议并完成评审',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t008',owner:'陈舒桐',category:'包场相关',detail:'制定包场流程与责任制度',progress:'王超颖初稿已出，待补充',status:'进行中',month:'4月',result:'',attachments:[],deadline:'2026-04-20'},
+{id:'t009',owner:'陈舒桐',category:'小程序',detail:'小程序搭建与功能测试',progress:'新链接已备案，短信对接测试中',status:'进行中',month:'4月',result:'',attachments:[],deadline:'2026-04-15'},
+{id:'t010',owner:'陈舒桐',category:'小程序',detail:'物料替换',progress:'',status:'进行中',month:'4月',result:'',attachments:[],deadline:''},
+{id:'t011',owner:'陈舒桐',category:'数据分析标准化',detail:'建立成本优化建议模型',progress:'',status:'未开始',month:'4月',result:'',attachments:[],deadline:'2026-04-30'},
+{id:'t012',owner:'陈舒桐',category:'数据分析标准化',detail:'建立餐品反馈分析模型',progress:'',status:'未开始',month:'4月',result:'',attachments:[],deadline:'2026-04-30'},
+{id:'t013',owner:'陈舒桐',category:'数据分析标准化',detail:'建立营收分析模型',progress:'',status:'进行中',month:'4月',result:'',attachments:[],deadline:'2026-04-25'},
+{id:'t014',owner:'王超颖',category:'服装',detail:'各岗位工装配置标准与台账',progress:'初稿已完成',status:'进行中',month:'3月',result:'服装管理制度；宋宴服装台账',attachments:[],deadline:''},
+{id:'t015',owner:'王超颖',category:'服装',detail:'新红色工装改良修改',progress:'面料及版型问题将进一步修改；服装已于3月30日寄回',status:'已完成',month:'3月',result:'宋装修改意见表',attachments:[],deadline:''},
+{id:'t016',owner:'王超颖',category:'服装',detail:'跟进生产及交付',progress:'继续跟进新服装制作进度',status:'已完成',month:'4月',result:'',attachments:[],deadline:''},
+{id:'t017',owner:'王超颖',category:'服装',detail:'备用服装存放区域',progress:'',status:'未开始',month:'4月',result:'',attachments:[],deadline:'2026-04-30'},
+{id:'t018',owner:'王超颖',category:'固定资产',detail:'全面盘点核对',progress:'已有所有物品清单；物业部和财务部提供的固定资产需细分',status:'进行中',month:'4月',result:'宋宴固定资产台账',attachments:[],deadline:'2026-04-25'},
+{id:'t019',owner:'王超颖',category:'固定资产',detail:'划分区域定负责人',progress:'清单物品已核对完毕，划分区域后定负责人',status:'进行中',month:'4月',result:'',attachments:[],deadline:''},
+{id:'t020',owner:'王超颖',category:'包场',detail:'制定包场流程与责任制度',progress:'已出初稿；待补充',status:'进行中',month:'4月',result:'宋宴包场业务对接流程',attachments:[],deadline:'2026-04-20'},
+{id:'t021',owner:'王超颖',category:'后厨',detail:'食材数据测算成本',progress:'3月多次测试牛羊肉及东坡浮玉脍数据',status:'已完成',month:'3月',result:'数据同步领导',attachments:[],deadline:''},
+{id:'t022',owner:'王超颖',category:'后厨',detail:'月底后厨盘库存数据',progress:'',status:'进行中',month:'3月',result:'月底盘点',attachments:[],deadline:''},
+{id:'t023',owner:'王超颖',category:'后厨',detail:'珍稀食材数据抽查',progress:'',status:'未开始',month:'4月',result:'',attachments:[],deadline:'2026-04-30'},
+{id:'t024',owner:'王超颖',category:'现场管理',detail:'配合主管管理',progress:'常态化工作',status:'进行中',month:'4月',result:'',attachments:[],deadline:''},
+{id:'t025',owner:'何正琼',category:'下午茶优化',detail:'下午茶服务与演出排练',progress:'参与跟进下午茶服务、演出排练',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t026',owner:'何正琼',category:'下午茶优化',detail:'下午茶摆盘标准化规范',progress:'制定摆盘标准、明确配料用量与样式',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t027',owner:'何正琼',category:'下午茶优化',detail:'下午茶标准化服务手册',progress:'编制备餐、出餐、服务、收尾全流程操作手册',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t028',owner:'何正琼',category:'后厨与出餐管理',detail:'宋宴后厨扣分记录表',progress:'独立制定后厨卫生、出餐、浪费等扣分细则',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t029',owner:'何正琼',category:'后厨与出餐管理',detail:'传菜岗奖惩体系与记录表',progress:'制定超时分级处罚标准、执行流程',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t030',owner:'何正琼',category:'后厨与出餐管理',detail:'食材抽检与出餐标准',progress:'指导抽检、试吃、汇总整改',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t031',owner:'何正琼',category:'日常检查',detail:'日检表与整改机制',progress:'设计卫生、安全、仪容等日检表',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t032',owner:'何正琼',category:'人员管理与培训',detail:'培训计划与档案审核',progress:'参与制定培训计划、审核档案',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t033',owner:'何正琼',category:'人员管理与培训',detail:'新员工培训与考核',progress:'组织培训、组长带教、上岗考核',status:'进行中',month:'4月',result:'',attachments:[],deadline:'2026-04-30'},
+{id:'t034',owner:'何正琼',category:'人员管理与培训',detail:'摸鱼卡规则与台账',progress:'明确发放标准、使用规则、处罚措施',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t035',owner:'何正琼',category:'人员管理与培训',detail:'摸鱼卡管理终稿',progress:'对接经理审核、完善可操作性',status:'进行中',month:'4月',result:'',attachments:[],deadline:''},
+{id:'t036',owner:'何正琼',category:'制度落地',detail:'后厨扣分制度培训',progress:'待确认后组织全员培训',status:'进行中',month:'4月',result:'',attachments:[],deadline:''},
+{id:'t037',owner:'何正琼',category:'制度落地',detail:'传菜奖惩体系宣贯',progress:'培训讲解、发放文件、现场答疑',status:'进行中',month:'4月',result:'',attachments:[],deadline:''},
+{id:'t038',owner:'何正琼',category:'制度落地',detail:'日检表与整改监督',progress:'监督班组长使用、跟踪整改闭环',status:'进行中',month:'4月',result:'',attachments:[],deadline:''},
+{id:'t039',owner:'何正琼',category:'下午茶运营',detail:'下午茶试运营监督',progress:'监督出餐速度、质量、服务',status:'进行中',month:'4月',result:'',attachments:[],deadline:''},
+{id:'t040',owner:'何正琼',category:'双场保障',detail:'日双场运营跟进',progress:'现场协调分工、监督服务',status:'进行中',month:'4月',result:'',attachments:[],deadline:''},
+{id:'t041',owner:'何正琼',category:'现场管理',detail:'全方位现场管控',progress:'规范仪容、流程、卫生、设备',status:'进行中',month:'4月',result:'',attachments:[],deadline:''},
+{id:'t042',owner:'焦文洁',category:'一线运营',detail:'日常一线岗位工作',progress:'前台、核销、售卖车、账目核查等',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t043',owner:'焦文洁',category:'方案制定',detail:'临时岗位应知应会',progress:'编写售卖岗临时人员工作标准',status:'已完成',month:'3月',result:'宋宴售卖岗临时人员在岗应知应会',attachments:[],deadline:''},
+{id:'t044',owner:'焦文洁',category:'方案制定',detail:'门迎方案',progress:'完成门迎方案编写',status:'已完成',month:'3月',result:'门迎方案初稿',attachments:[],deadline:''},
+{id:'t045',owner:'焦文洁',category:'方案制定',detail:'仓库管理',progress:'仓库管理暂行办法',status:'已完成',month:'3月',result:'仓库管理暂行办法',attachments:[],deadline:''},
+{id:'t046',owner:'焦文洁',category:'下午茶筹备',detail:'下午茶标准化手册',progress:'完成下午茶全流程标准化手册',status:'已完成',month:'3月',result:'酒店下午茶标准化服务手册',attachments:[],deadline:''},
+{id:'t047',owner:'焦文洁',category:'下午茶筹备',detail:'下午茶摆盘标准化',progress:'完成摆盘规范制定',status:'已完成',month:'3月',result:'下午茶餐品摆盘标准化规范',attachments:[],deadline:''},
+{id:'t048',owner:'焦文洁',category:'下午茶筹备',detail:'下午茶物料核查',progress:'核对道具、联系采购、确认库存',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t049',owner:'焦文洁',category:'下午茶筹备',detail:'下午茶餐具管理',progress:'确认餐具状态、明确破损报废要求',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t050',owner:'焦文洁',category:'下午茶筹备',detail:'下午茶排练',progress:'完成多场排练',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t051',owner:'焦文洁',category:'供应商对接',detail:'宋艺与线上供应商',progress:'沟通产品、报价、样品、出货事宜',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t052',owner:'焦文洁',category:'设施管理',detail:'寄存柜监控上报',progress:'发现问题并及时上报',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t053',owner:'焦文洁',category:'仓库管理',detail:'仓库整理与货架申请',progress:'整理仓库、申请货架、优化物料摆放',status:'进行中',month:'4月',result:'',attachments:[],deadline:'2026-04-30'},
+{id:'t054',owner:'焦文洁',category:'下午茶推进',detail:'下午茶优化落地',progress:'对接样品、完善摆盘、持续排练',status:'进行中',month:'4月',result:'',attachments:[],deadline:''},
+{id:'t055',owner:'马柯岩',category:'传菜流程',detail:'宋宴传菜流程标准化',progress:'核定时间点准确性、可行性',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t056',owner:'马柯岩',category:'资产管理',detail:'固定资产盘点',progress:'核对软装、演艺设备、休息室物品',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t057',owner:'马柯岩',category:'更衣室管理',detail:'更衣室与洗衣房规范',progress:'分类摆放、制度上墙、锁具维护',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t058',owner:'马柯岩',category:'盘存管理',detail:'后厨食材盘存',progress:'清点种类、数量、核对冷库库存',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t059',owner:'马柯岩',category:'餐具管理',detail:'餐具破损与领用盘点',progress:'破损与领用，制作表格',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t060',owner:'马柯岩',category:'洗消间管理',detail:'洗消间人员强化管理',progress:'梳理职责、制定方案、培训演练',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t061',owner:'马柯岩',category:'保洁管理',detail:'日常保洁执行细则',progress:'划分区域、制定规范、三级检查',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t062',owner:'马柯岩',category:'后厨整改',detail:'食品留样与标签',progress:'制作留样表、张贴标签',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t063',owner:'马柯岩',category:'制度落地',detail:'保洁细则培训推行',progress:'完成培训、每日检查、建立台账',status:'进行中',month:'4月',result:'',attachments:[],deadline:'2026-04-30'},
+{id:'t064',owner:'马柯岩',category:'制度落地',detail:'洗消间制度完善',progress:'落地用工流程、垃圾房标准',status:'进行中',month:'4月',result:'',attachments:[],deadline:''},
+{id:'t065',owner:'马柯岩',category:'物资管理',detail:'餐具管理体系完善',progress:'复核表格、明确流程、每周盘点',status:'进行中',month:'4月',result:'',attachments:[],deadline:''},
+{id:'t066',owner:'马柯岩',category:'盘存优化',detail:'后厨盘存标准化',progress:'优化流程、建立电子台账',status:'进行中',month:'4月',result:'',attachments:[],deadline:''},
+{id:'t067',owner:'张亚晴',category:'更衣室管理',detail:'更衣室使用规则',progress:'制定规则、张贴公示、规范摆放',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t068',owner:'张亚晴',category:'更衣室管理',detail:'个人储物区域划分',progress:'划分区域、张贴姓名、保持整洁',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t069',owner:'张亚晴',category:'更衣室管理',detail:'卫生与消毒',progress:'每日清洁、每周全面消毒',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t070',owner:'张亚晴',category:'更衣室管理',detail:'违规检查与公示',progress:'每周检查、提醒处罚、结果公示',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t071',owner:'张亚晴',category:'更衣室管理',detail:'锁具电池更换',progress:'更换新电池、记录寿命',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t072',owner:'张亚晴',category:'洗衣房管理',detail:'洗衣操作规范',progress:'制定规范、避免损坏串色',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t073',owner:'张亚晴',category:'洗衣房管理',detail:'清洗记录台账',progress:'建立数量、类型、时间记录',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t074',owner:'张亚晴',category:'洗衣房管理',detail:'耗材管理与盘点',progress:'指定柜子、分类存放、每月盘点',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t075',owner:'张亚晴',category:'物品摆放',detail:'现场物品摆放标准',progress:'制定标准、划分区域、明确责任人',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t076',owner:'张亚晴',category:'物品摆放',detail:'专项检查与记录',progress:'每周检查、违规处罚、形成记录',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t077',owner:'张亚晴',category:'外出考察',detail:'组织外出考察',progress:'记录重点、拍摄素材、落地优化方案',status:'进行中',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t078',owner:'张亚晴',category:'标识物料',detail:'忌口贴标识测试',progress:'采购两款标识，测试使用效果',status:'进行中',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t079',owner:'张亚晴',category:'钉钉管理',detail:'考勤与日常台账',progress:'考勤、请假、摸鱼卡等登记',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t080',owner:'张亚晴',category:'日常检查',detail:'日检表设计与改进',progress:'设计多项目日检表，持续优化',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t081',owner:'张亚晴',category:'员工培训',detail:'培训计划与档案',progress:'制定计划、建立档案、完成全套资料',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t082',owner:'张亚晴',category:'时间表',detail:'餐品出餐时间表',progress:'制定出蒸房、到备餐台时间',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t083',owner:'张亚晴',category:'下午茶排练',detail:'下午茶排练安排',progress:'安排人员、沟通问题、记录详情',status:'进行中',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t084',owner:'张亚晴',category:'配合工作',detail:'门迎与分岗配合',progress:'配合完成门迎方案、临时人员分岗',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t085',owner:'张亚晴',category:'优秀小组',detail:'优秀小组评选标准',progress:'制定标准、准备落地',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t086',owner:'张亚晴',category:'地灯管理',detail:'地灯充电与检查',progress:'明确充电时间、检查周期',status:'已完成',month:'3月',result:'',attachments:[],deadline:''},
+{id:'t087',owner:'张亚晴',category:'下午茶推进',detail:'下午茶排练落地',progress:'按计划完成排练、优化服务细节',status:'进行中',month:'4月',result:'',attachments:[],deadline:''},
+{id:'t088',owner:'张亚晴',category:'现场管理',detail:'物品摆放规范落地',progress:'持续检查、整改、保持现场整洁',status:'进行中',month:'4月',result:'',attachments:[],deadline:''},
+{id:'t089',owner:'张亚晴',category:'人员管理',detail:'考勤与培训档案维护',progress:'持续更新考勤、培训、绩效台账',status:'进行中',month:'4月',result:'',attachments:[],deadline:''}
+];
+
+let allTasks = [], currentMember = null, editingTaskId = null, tempAttachments = [];
+const MEMBERS = ['陈舒桐','王超颖','何正琼','焦文洁','马柯岩','张亚晴'];
+const STATUS_MAP = {'已完成':'done','进行中':'doing','未开始':'todo','常态化':'routine'};
+
+function loadData() {
+  const saved = localStorage.getItem('canxiu_tasks_v2');
+  if (saved) { try { allTasks = JSON.parse(saved); return; } catch(e){} }
+  allTasks = JSON.parse(JSON.stringify(DEFAULT_DATA));
+  saveData();
+}
+function saveData() { localStorage.setItem('canxiu_tasks_v2', JSON.stringify(allTasks)); }
+function resetData() { if(confirm('确定要重置所有数据为初始状态吗？')){ localStorage.removeItem('canxiu_tasks_v2'); loadData(); renderAll(); switchView('dashboard'); }}
+
+function getFiltered() {
+  const m = document.getElementById('filter-month')?.value||'all';
+  const mb = document.getElementById('filter-member')?.value||'all';
+  const s = document.getElementById('filter-status')?.value||'all';
+  const q = (document.getElementById('filter-search')?.value||'').trim().toLowerCase();
+  return allTasks.filter(t => {
+    if(m!=='all' && t.month!==m) return false;
+    if(mb!=='all' && t.owner!==mb) return false;
+    if(s!=='all' && t.status!==s) return false;
+    if(q && !(t.detail||'').toLowerCase().includes(q) && !(t.category||'').toLowerCase().includes(q) && !(t.progress||'').toLowerCase().includes(q) && !(t.result||'').toLowerCase().includes(q) && !(t.owner||'').toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+
+/* ========== VIEWS ========== */
+function switchView(view, member) {
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  if (view==='dashboard') {
+    document.getElementById('view-dashboard').classList.add('active');
+    document.querySelector('[data-view="dashboard"]').classList.add('active');
+    currentMember=null; renderDashboard();
+  } else if (view==='employee' && member) {
+    currentMember=member;
+    document.getElementById('view-employee').classList.add('active');
+    document.getElementById('emp-title').textContent=member;
+    const navEl=document.querySelector(`.nav-item[data-member="${member}"]`);
+    if(navEl)navEl.classList.add('active');
+    renderEmployeeView();
+  } else if (view==='timeline') {
+    document.getElementById('view-timeline').classList.add('active');
+    document.querySelector('[data-view="timeline"]').classList.add('active');
+    renderTimeline();
+  }
+  document.querySelector('.sidebar').classList.remove('open');
+}
+
+/* ========== RENDER ========== */
+function renderAll() { renderSidebar(); populateMemberFilter(); renderDashboard(); }
+
+function renderSidebar() {
+  document.getElementById('sidebar-members').innerHTML = MEMBERS.map(m => {
+    const cnt=allTasks.filter(t=>t.owner===m).length;
+    return `<div class="nav-item" data-member="${m}" data-view="employee" onclick="switchView('employee','${m}')"><span class="nav-icon">&#9679;</span>${m}<span class="nav-badge">${cnt}</span></div>`;
+  }).join('');
+}
+
+function populateMemberFilter() {
+  const sel=document.getElementById('filter-member');
+  if(!sel)return;
+  sel.innerHTML='<option value="all">全部成员</option>'+MEMBERS.map(m=>`<option value="${m}">${m}</option>`).join('');
+}
+
+function renderDashboard() {
+  const tasks=getFiltered();
+  const total=tasks.length, done=tasks.filter(t=>t.status==='已完成').length, doing=tasks.filter(t=>t.status==='进行中').length, todo=tasks.filter(t=>t.status==='未开始').length, routine=tasks.filter(t=>t.status==='常态化').length;
+  document.getElementById('summary-cards').innerHTML=`
+    <div class="summary-card total"><div class="sc-label">总任务</div><div class="sc-value">${total}</div><div class="sc-sub">筛选结果</div></div>
+    <div class="summary-card done"><div class="sc-label">已完成</div><div class="sc-value">${done}</div><div class="sc-sub">完成率 ${total?Math.round(done/total*100):0}%</div></div>
+    <div class="summary-card doing"><div class="sc-label">进行中</div><div class="sc-value">${doing}</div><div class="sc-sub">${doing} 项推进中</div></div>
+    <div class="summary-card todo"><div class="sc-label">未开始</div><div class="sc-value">${todo}</div><div class="sc-sub">${todo} 项待启动</div></div>`;
+  renderPieChart(done,doing,todo,routine);renderBarChart(tasks);renderMonthChart();renderCategoryChart(tasks);renderMemberCards();
+}
+
+function renderMemberCards() {
+  document.getElementById('members-grid').innerHTML=MEMBERS.map(m=>{
+    const tasks=allTasks.filter(t=>t.owner===m),d=tasks.filter(t=>t.status==='已完成').length,ing=tasks.filter(t=>t.status==='进行中').length,td=tasks.filter(t=>t.status==='未开始').length,rt=tasks.filter(t=>t.status==='常态化').length,tot=tasks.length||1;
+    return `<div class="member-card" onclick="switchView('employee','${m}')"><div class="mc-avatar">${m[0]}</div><div class="mc-name">${m}</div><div class="mc-stats">${d?`<span class="mc-stat s-done">已完成 ${d}</span>`:''}${ing?`<span class="mc-stat s-doing">进行中 ${ing}</span>`:''}${td?`<span class="mc-stat s-todo">未开始 ${td}</span>`:''}${rt?`<span class="mc-stat s-routine">常态化 ${rt}</span>`:''}</div><div class="mc-bar"><span class="bar-done" style="width:${d/tot*100}%"></span><span class="bar-doing" style="width:${ing/tot*100}%"></span><span class="bar-todo" style="width:${td/tot*100}%"></span><span class="bar-routine" style="width:${rt/tot*100}%"></span></div></div>`;
+  }).join('');
+}
+
+/* ========== CHARTS ========== */
+let charts={};
+function getChart(id){if(charts[id])charts[id].dispose();charts[id]=echarts.init(document.getElementById(id));window.addEventListener('resize',()=>{if(charts[id])charts[id].resize()});return charts[id];}
+function renderPieChart(done,doing,todo,routine){
+  getChart('chart-pie').setOption({tooltip:{trigger:'item',formatter:'{b}: {c} ({d}%)'},color:['#3a8a5c','#4a7fb5','#8c8c8c','#7c5cbf'],series:[{type:'pie',radius:['42%','72%'],center:['50%','52%'],itemStyle:{borderRadius:6,borderColor:'#fff',borderWidth:2},label:{formatter:'{b}\n{d}%',fontSize:12,fontFamily:'Noto Sans SC'},data:[{value:done,name:'已完成'},{value:doing,name:'进行中'},{value:todo,name:'未开始'},{value:routine,name:'常态化'}]}]});
+}
+function renderBarChart(tasks){
+  const data=MEMBERS.map(m=>{const t=(tasks||allTasks).filter(x=>x.owner===m);return{name:m,done:t.filter(x=>x.status==='已完成').length,doing:t.filter(x=>x.status==='进行中').length,todo:t.filter(x=>x.status==='未开始').length,routine:t.filter(x=>x.status==='常态化').length}});
+  getChart('chart-bar').setOption({tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},legend:{bottom:0,textStyle:{fontSize:11,fontFamily:'Noto Sans SC'}},grid:{left:60,right:20,top:20,bottom:40},xAxis:{type:'category',data:data.map(d=>d.name),axisLabel:{fontSize:11,fontFamily:'Noto Sans SC'}},yAxis:{type:'value',axisLabel:{fontSize:11}},color:['#3a8a5c','#4a7fb5','#8c8c8c','#7c5cbf'],series:[{name:'已完成',type:'bar',stack:'s',data:data.map(d=>d.done),barWidth:32},{name:'进行中',type:'bar',stack:'s',data:data.map(d=>d.doing)},{name:'未开始',type:'bar',stack:'s',data:data.map(d=>d.todo)},{name:'常态化',type:'bar',stack:'s',data:data.map(d=>d.routine),itemStyle:{borderRadius:[4,4,0,0]}}]});
+}
+function renderMonthChart(){
+  const months=[...new Set(allTasks.map(t=>t.month).filter(Boolean))].sort();const gd=(m,s)=>allTasks.filter(t=>t.month===m&&t.status===s).length;
+  getChart('chart-month').setOption({tooltip:{trigger:'axis'},legend:{bottom:0,textStyle:{fontSize:11,fontFamily:'Noto Sans SC'}},grid:{left:60,right:20,top:20,bottom:40},xAxis:{type:'category',data:months,axisLabel:{fontSize:12,fontFamily:'Noto Sans SC'}},yAxis:{type:'value',axisLabel:{fontSize:11}},color:['#3a8a5c','#4a7fb5','#8c8c8c'],series:[{name:'已完成',type:'bar',data:months.map(m=>gd(m,'已完成')),barWidth:28},{name:'进行中',type:'bar',data:months.map(m=>gd(m,'进行中')),barWidth:28},{name:'未开始',type:'bar',data:months.map(m=>gd(m,'未开始')),barWidth:28}]});
+}
+function renderCategoryChart(tasks){
+  const cats={};(tasks||allTasks).forEach(t=>{if(t.category)cats[t.category]=(cats[t.category]||0)+1});const sorted=Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  getChart('chart-category').setOption({tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},grid:{left:120,right:30,top:10,bottom:10},xAxis:{type:'value',axisLabel:{fontSize:11}},yAxis:{type:'category',data:sorted.map(s=>s[0]).reverse(),axisLabel:{fontSize:11,fontFamily:'Noto Sans SC'}},color:['#c45c3c'],series:[{type:'bar',data:sorted.map(s=>s[1]).reverse(),barWidth:18,itemStyle:{borderRadius:[0,4,4,0]}}]});
+}
+
+/* ========== EMPLOYEE VIEW ========== */
+function renderEmployeeView() {
+  if(!currentMember) return;
+  const mf=document.getElementById('emp-filter-month')?.value||'all';
+  const q=(document.getElementById('emp-search')?.value||'').trim().toLowerCase();
+  let tasks=allTasks.filter(t=>t.owner===currentMember);
+  if(mf!=='all') tasks=tasks.filter(t=>t.month===mf);
+  if(q) tasks=tasks.filter(t=>(t.detail||'').toLowerCase().includes(q)||(t.category||'').toLowerCase().includes(q)||(t.progress||'').toLowerCase().includes(q));
+  document.getElementById('emp-subtitle').textContent=`共 ${tasks.length} 项任务`;
+  renderKanban(tasks);
+  renderEmpTimeline(tasks);
+  renderEmpCountdown(tasks);
+  renderMemoSection();
+  renderAttachGallery();
+}
+
+function renderKanban(tasks) {
+  const cols=[{key:'未开始',cls:'col-todo'},{key:'进行中',cls:'col-doing'},{key:'已完成',cls:'col-done'},{key:'常态化',cls:'col-routine'}];
+  document.getElementById('kanban-board').innerHTML=cols.map(col=>{
+    const items=tasks.filter(t=>t.status===col.key);
+    return `<div class="kanban-col ${col.cls}"><div class="kanban-col-title"><span class="dot"></span>${col.key}<span class="count">${items.length}</span></div>${items.length?items.map(t=>{
+      const hasAttach=t.attachments&&t.attachments.length>0;
+      const dl=t.deadline?getDeadlineText(t.deadline):'';
+      return `<div class="task-card" onclick="openEditTask('${t.id}')"><div class="tc-category">${t.category||''}</div><div class="tc-title">${t.detail||''}</div>${t.month?`<div class="tc-month">${t.month}</div>`:''}${hasAttach?`<div class="tc-attach">&#128206; ${t.attachments.length} 个附件</div>`:''}${dl?`<div class="tc-deadline">${dl}</div>`:''}
+      </div>`;
+    }).join(''):'<div class="empty-state">暂无任务</div>'}</div>`;
+  }).join('');
+}
+
+function renderEmpTimeline(tasks) {
+  const sorted=[...tasks].sort((a,b)=>{const mo={'3月':3,'4月':4,'5月':5,'6月':6,'7月':7,'8月':8};return(mo[a.month]||0)-(mo[b.month]||0)});
+  if(!sorted.length){document.getElementById('emp-timeline').innerHTML='<div class="empty-state">暂无任务</div>';return;}
+  let curMonth='';
+  document.getElementById('emp-timeline').innerHTML=sorted.map(t=>{
+    const sk=STATUS_MAP[t.status]||'todo';
+    const stCls='st-'+sk;
+    let monthHeader='';
+    if(t.month&&t.month!==curMonth){curMonth=t.month;monthHeader=`<div style="font-weight:600;font-size:.78rem;color:var(--accent);margin:10px 0 6px;padding-left:16px">${t.month}</div>`;}
+    return monthHeader+`<div class="emp-tl-item s-${sk}"><div class="etl-title">${t.detail||''}<span class="etl-status tl-status ${stCls}">${t.status}</span></div><div class="etl-cat">${t.category||''}</div></div>`;
+  }).join('');
+}
+
+function renderEmpCountdown(tasks) {
+  const withDeadline=tasks.filter(t=>t.deadline&&t.status!=='已完成');
+  if(!withDeadline.length){document.getElementById('emp-countdown').innerHTML='<div class="empty-state">暂无设置截止日期的进行中任务</div>';return;}
+  const now=new Date();now.setHours(0,0,0,0);
+  document.getElementById('emp-countdown').innerHTML=withDeadline.sort((a,b)=>new Date(a.deadline)-new Date(b.deadline)).map(t=>{
+    const dl=new Date(t.deadline);dl.setHours(0,0,0,0);
+    const diff=Math.ceil((dl-now)/(1000*60*60*24));
+    const overdue=diff<0;
+    const timeText=overdue?`已超期 ${Math.abs(diff)} 天`:diff===0?'今天截止':`剩余 ${diff} 天`;
+    return `<div class="cd-card ${overdue?'overdue':''}"><div class="cd-title">${t.detail||''}</div><div class="cd-detail">${t.category||''} | ${t.month||''}</div><div class="cd-time">${timeText} (${t.deadline})</div></div>`;
+  }).join('');
+}
+
+function getDeadlineText(dl) {
+  if(!dl) return '';
+  const now=new Date();now.setHours(0,0,0,0);
+  const d=new Date(dl);d.setHours(0,0,0,0);
+  const diff=Math.ceil((d-now)/(1000*60*60*24));
+  if(diff<0) return `&#9888; 已超期 ${Math.abs(diff)} 天`;
+  if(diff===0) return '&#9200; 今天截止';
+  if(diff<=7) return `&#9200; 剩余 ${diff} 天`;
+  return '';
+}
+
+/* ========== TIMELINE VIEW ========== */
+function renderTimeline(filterMonth) {
+  const months=[...new Set(allTasks.map(t=>t.month).filter(Boolean))].sort();
+  if(!filterMonth)filterMonth=months[0]||'3月';
+  document.getElementById('tl-controls').innerHTML=months.map(m=>`<button class="tl-month-btn ${m===filterMonth?'active':''}" onclick="renderTimeline('${m}')">${m}</button>`).join('')+`<button class="btn btn-outline btn-sm" style="margin-left:auto" onclick="exportExcelByMonth('${filterMonth}')">&#9783; 导出本月 Excel</button>`;
+  const tasks=allTasks.filter(t=>t.month===filterMonth);
+  if(!tasks.length){document.getElementById('tl-list').innerHTML='<div class="empty-state">该月暂无任务</div>';return;}
+  const grouped={};tasks.forEach(t=>{(grouped[t.owner]=grouped[t.owner]||[]).push(t)});
+  let html='';
+  for(const owner of MEMBERS){
+    if(!grouped[owner])continue;
+    html+=`<div style="font-family:var(--font-display);font-weight:600;font-size:.9rem;margin:20px 0 10px;padding-left:20px">${owner}</div>`;
+    grouped[owner].forEach(t=>{const sk=STATUS_MAP[t.status]||'todo';html+=`<div class="tl-item s-${sk}"><div class="tl-card" style="cursor:pointer" onclick="openEditTask('${t.id}')"><div class="tl-meta"><span class="tl-status st-${sk}">${t.status}</span><span style="font-size:.7rem;color:var(--ink-muted)">${t.month||''}</span></div><div class="tl-title">${t.detail||''}</div><div class="tl-cat">${t.category||''}</div></div></div>`});
+  }
+  document.getElementById('tl-list').innerHTML=html;
+}
+
+/* ========== TASK MODAL ========== */
+function openAddTask() {
+  editingTaskId=null;tempAttachments=[];
+  document.getElementById('modal-title').textContent='新增任务';
+  document.getElementById('btn-delete').style.display='none';
+  document.getElementById('transfer-group').style.display='none';
+  ['f-category','f-detail','f-progress','f-result'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('f-status').value='未开始';
+  document.getElementById('f-month').value='4月';
+  document.getElementById('f-deadline').value='';
+  populateCategories();renderAttachList();
+  document.getElementById('modal-overlay').classList.add('show');
+}
+
+function openEditTask(id) {
+  const task=allTasks.find(t=>t.id===id);if(!task)return;
+  editingTaskId=id;tempAttachments=[...(task.attachments||[])];
+  document.getElementById('modal-title').textContent='编辑任务';
+  document.getElementById('btn-delete').style.display='inline-flex';
+  document.getElementById('transfer-group').style.display='block';
+  document.getElementById('f-category').value=task.category||'';
+  document.getElementById('f-detail').value=task.detail||'';
+  document.getElementById('f-progress').value=task.progress||'';
+  document.getElementById('f-status').value=task.status||'未开始';
+  document.getElementById('f-month').value=task.month||'4月';
+  document.getElementById('f-deadline').value=task.deadline||'';
+  document.getElementById('f-result').value=task.result||'';
+  populateCategories();populateTransfer(task.owner);renderAttachList();
+  document.getElementById('modal-overlay').classList.add('show');
+}
+
+function closeModal(){document.getElementById('modal-overlay').classList.remove('show')}
+
+function populateCategories(){
+  document.getElementById('dl-categories').innerHTML=[...new Set(allTasks.map(t=>t.category).filter(Boolean))].map(c=>`<option value="${c}">`).join('');
+}
+
+function populateTransfer(currentOwner){
+  document.getElementById('f-transfer').innerHTML='<option value="">不转交</option>'+MEMBERS.filter(m=>m!==currentOwner).map(m=>`<option value="${m}">${m}</option>`).join('');
+}
+
+function saveTask(){
+  const category=document.getElementById('f-category').value.trim();
+  const detail=document.getElementById('f-detail').value.trim();
+  const progress=document.getElementById('f-progress').value.trim();
+  const status=document.getElementById('f-status').value;
+  const month=document.getElementById('f-month').value;
+  const deadline=document.getElementById('f-deadline').value;
+  const result=document.getElementById('f-result').value.trim();
+  if(!detail){alert('请填写任务明细');return;}
+  if(editingTaskId){
+    const task=allTasks.find(t=>t.id===editingTaskId);
+    if(task)Object.assign(task,{category,detail,progress,status,month,deadline,result,attachments:tempAttachments});
+  } else {
+    allTasks.push({id:'t'+Date.now()+Math.random().toString(36).slice(2,6),owner:currentMember,category,detail,progress,status,month,deadline,result,attachments:tempAttachments});
+  }
+  saveData();closeModal();
+  if(currentMember)renderEmployeeView();
+  renderSidebar();
+}
+
+function deleteTask(){
+  if(!editingTaskId||!confirm('确定删除此任务？'))return;
+  allTasks=allTasks.filter(t=>t.id!==editingTaskId);
+  saveData();closeModal();
+  if(currentMember)renderEmployeeView();renderSidebar();
+}
+
+function doTransfer(){
+  const target=document.getElementById('f-transfer').value;
+  if(!target){alert('请选择转交目标成员');return;}
+  if(!confirm(`确定将此任务转交给 ${target} 吗？`))return;
+  const task=allTasks.find(t=>t.id===editingTaskId);
+  if(task){
+    task.owner=target;
+    task.progress=(task.progress?task.progress+'\n':'')+'[转交记录] 由 '+currentMember+' 转交给 '+target;
+    saveData();closeModal();
+    renderEmployeeView();renderSidebar();
+  }
+}
+
+/* ========== ATTACHMENTS ========== */
+function handleFileUpload(e){
+  const files=e.target.files;if(!files.length)return;
+  Array.from(files).forEach(file=>{
+    if(file.size>5*1024*1024){alert(`文件 ${file.name} 超过5MB限制`);return;}
+    const reader=new FileReader();
+    reader.onload=function(ev){
+      tempAttachments.push({name:file.name,size:file.size,data:ev.target.result,time:new Date().toISOString()});
+      renderAttachList();
+    };
+    reader.readAsDataURL(file);
+  });
+  e.target.value='';
+}
+
+function renderAttachList(){
+  const el=document.getElementById('attach-list');
+  if(!tempAttachments.length){el.innerHTML='';return;}
+  el.innerHTML=tempAttachments.map((a,i)=>`<div class="attach-item"><span class="ai-name">${a.name}</span><span class="ai-size">${(a.size/1024).toFixed(1)}KB</span><span class="ai-download" onclick="downloadAttach(${i})">下载</span><span class="ai-remove" onclick="removeAttach(${i})">&times;</span></div>`).join('');
+}
+
+function removeAttach(i){tempAttachments.splice(i,1);renderAttachList()}
+
+function downloadAttach(i){
+  const a=tempAttachments[i];if(!a)return;
+  const link=document.createElement('a');link.href=a.data;link.download=a.name;link.click();
+}
+
+/* ========== WORK SUMMARY ========== */
+function openSummaryModal(){
+  document.getElementById('summary-overlay').classList.add('show');
+  generateSummary();
+}
+function closeSummaryModal(){document.getElementById('summary-overlay').classList.remove('show')}
+
+function generateSummary(){
+  const month=document.getElementById('summary-month').value;
+  let tasks=allTasks.filter(t=>t.owner===currentMember);
+  if(month!=='all')tasks=tasks.filter(t=>t.month===month);
+  const done=tasks.filter(t=>t.status==='已完成');
+  const doing=tasks.filter(t=>t.status==='进行中');
+  const todo=tasks.filter(t=>t.status==='未开始');
+  const routine=tasks.filter(t=>t.status==='常态化');
+
+  const title=month==='all'?`${currentMember} — 工作总结`:`${currentMember} — ${month}工作总结`;
+  let text=`${title}\n${'═'.repeat(30)}\n\n`;
+  text+=`一、总体概况\n`;
+  text+=`  总任务数：${tasks.length} 项\n  已完成：${done.length} 项 | 进行中：${doing.length} 项 | 未开始：${todo.length} 项 | 常态化：${routine.length} 项\n  完成率：${tasks.length?Math.round(done.length/tasks.length*100):0}%\n\n`;
+
+  if(done.length){
+    text+=`二、已完成工作\n`;
+    const cats={};done.forEach(t=>{(cats[t.category]=cats[t.category]||[]).push(t)});
+    Object.entries(cats).forEach(([cat,items])=>{
+      text+=`  【${cat}】\n`;
+      items.forEach(t=>{text+=`    - ${t.detail}${t.progress?' — '+t.progress:''}${t.result?' (成果: '+t.result+')':''}\n`});
+    });
+    text+='\n';
+  }
+  if(doing.length){
+    text+=`三、进行中工作\n`;
+    doing.forEach(t=>{text+=`  - [${t.category}] ${t.detail}${t.progress?' — '+t.progress:''}\n`});
+    text+='\n';
+  }
+  if(todo.length){
+    text+=`四、待开展工作\n`;
+    todo.forEach(t=>{text+=`  - [${t.category}] ${t.detail}\n`});
+    text+='\n';
+  }
+  if(routine.length){
+    text+=`五、常态化工作\n`;
+    routine.forEach(t=>{text+=`  - [${t.category}] ${t.detail}\n`});
+    text+='\n';
+  }
+  text+=`${'─'.repeat(30)}\n生成时间：${new Date().toLocaleString('zh-CN')}`;
+  document.getElementById('summary-content').textContent=text;
+}
+
+function copySummary(){
+  const text=document.getElementById('summary-content').textContent;
+  navigator.clipboard.writeText(text).then(()=>alert('已复制到剪贴板')).catch(()=>{
+    const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);alert('已复制到剪贴板');
+  });
+}
+
+function downloadSummaryTxt(){
+  const text=document.getElementById('summary-content').textContent;
+  const blob=new Blob([text],{type:'text/plain;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`${currentMember}_工作总结.txt`;a.click();
+}
+
+/* ========== EXPORT ========== */
+function exportJSON(){
+  const blob=new Blob([JSON.stringify(allTasks,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='餐秀项目组_任务数据.json';a.click();
+}
+
+function tasksToSheet(tasks){
+  const header=['序号','负责人','工作分类','任务明细','进展详情','完成情况','月份','成果','截止日期','附件数'];
+  const rows=tasks.map((t,i)=>[i+1,t.owner,t.category,t.detail,t.progress,t.status,t.month,t.result,t.deadline||'',(t.attachments||[]).length]);
+  const ws=XLSX.utils.aoa_to_sheet([header,...rows]);
+  ws['!cols']=[{wch:5},{wch:8},{wch:14},{wch:30},{wch:35},{wch:8},{wch:6},{wch:25},{wch:12},{wch:6}];
+  return ws;
+}
+
+function exportExcel(){
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,tasksToSheet(allTasks),'全部任务');
+  MEMBERS.forEach(m=>{
+    const t=allTasks.filter(x=>x.owner===m);
+    if(t.length)XLSX.utils.book_append_sheet(wb,tasksToSheet(t),m);
+  });
+  XLSX.writeFile(wb,'餐秀项目组_任务进度表.xlsx');
+}
+
+function exportExcelFiltered(){
+  const tasks=getFiltered();
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,tasksToSheet(tasks),'筛选结果');
+  XLSX.writeFile(wb,'餐秀项目组_筛选导出.xlsx');
+}
+
+function exportExcelMember(){
+  if(!currentMember)return;
+  const mf=document.getElementById('emp-filter-month')?.value||'all';
+  let tasks=allTasks.filter(t=>t.owner===currentMember);
+  if(mf!=='all')tasks=tasks.filter(t=>t.month===mf);
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,tasksToSheet(tasks),currentMember);
+  XLSX.writeFile(wb,`${currentMember}_任务进度表.xlsx`);
+}
+
+function exportExcelByMonth(month){
+  const tasks=allTasks.filter(t=>t.month===month);
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,tasksToSheet(tasks),month);
+  XLSX.writeFile(wb,`餐秀项目组_${month}任务.xlsx`);
+}
+
+/* ========== MEMO / NOTEPAD ========== */
+function getMemos() {
+  try { return JSON.parse(localStorage.getItem('canxiu_memos_'+currentMember)||'{"todos":[],"done":[]}'); }
+  catch(e) { return {todos:[],done:[]}; }
+}
+function saveMemos(data) { localStorage.setItem('canxiu_memos_'+currentMember, JSON.stringify(data)); }
+
+function parseMemoToTodos() {
+  const text=document.getElementById('memo-input').value.trim();
+  if(!text){alert('请先输入内容');return;}
+  const lines=text.split(/\n/).map(l=>l.replace(/^[\d\.\-\*\s、]+/,'').trim()).filter(l=>l.length>0);
+  const data=getMemos();
+  const segs=[];
+  if(lines.length<=1){ segs.push(text.trim()); }
+  else {
+    const singleItems=lines.filter(l=>l.length<80);
+    const longText=lines.filter(l=>l.length>=80);
+    singleItems.forEach(l=>segs.push(l));
+    longText.forEach(l=>{
+      const parts=l.split(/[；;，。！]/g).map(p=>p.trim()).filter(p=>p.length>2);
+      if(parts.length>1) parts.forEach(p=>segs.push(p));
+      else segs.push(l);
+    });
+  }
+  segs.forEach(s=>data.todos.push({id:'m'+Date.now()+Math.random().toString(36).slice(2,5),text:s,checked:false,created:new Date().toISOString()}));
+  saveMemos(data);
+  document.getElementById('memo-input').value='';
+  renderMemoSection();
+}
+
+function addMemoRaw() {
+  const text=document.getElementById('memo-input').value.trim();
+  if(!text){alert('请先输入内容');return;}
+  const data=getMemos();
+  data.todos.push({id:'m'+Date.now()+Math.random().toString(36).slice(2,5),text:text,checked:false,created:new Date().toISOString()});
+  saveMemos(data);
+  document.getElementById('memo-input').value='';
+  renderMemoSection();
+}
+
+function toggleMemoItem(id) {
+  const data=getMemos();
+  const idx=data.todos.findIndex(t=>t.id===id);
+  if(idx>=0){
+    const item=data.todos.splice(idx,1)[0];
+    item.completedAt=new Date().toISOString();
+    data.done.unshift(item);
+    saveMemos(data);renderMemoSection();
+  }
+}
+
+function removeMemoItem(id) {
+  const data=getMemos();
+  data.todos=data.todos.filter(t=>t.id!==id);
+  data.done=data.done.filter(t=>t.id!==id);
+  saveMemos(data);renderMemoSection();
+}
+
+function restoreMemoItem(id) {
+  const data=getMemos();
+  const idx=data.done.findIndex(t=>t.id===id);
+  if(idx>=0){
+    const item=data.done.splice(idx,1)[0];
+    delete item.completedAt;
+    data.todos.push(item);
+    saveMemos(data);renderMemoSection();
+  }
+}
+
+let memoShowCompleted=false;
+function renderMemoSection() {
+  if(!currentMember) return;
+  const data=getMemos();
+  const todoHtml=data.todos.length ? data.todos.map(t=>`<div class="memo-todo-item"><input type="checkbox" onchange="toggleMemoItem('${t.id}')"><span class="mti-text">${escHtml(t.text)}</span><span class="mti-remove" onclick="removeMemoItem('${t.id}')">&times;</span></div>`).join('') : '<div style="font-size:.78rem;color:var(--ink-muted);padding:8px 0">暂无待办事项</div>';
+  document.getElementById('memo-todo-container').innerHTML=todoHtml;
+
+  const importBar=document.getElementById('memo-import-bar');
+  importBar.style.display=data.todos.length?'flex':'none';
+
+  let completedHtml='';
+  if(data.done.length){
+    completedHtml=`<div class="memo-completed-section"><div class="memo-completed-toggle" onclick="memoShowCompleted=!memoShowCompleted;renderMemoSection()"><span class="arrow" style="font-size:.6rem;transition:transform .2s;${memoShowCompleted?'':'transform:rotate(-90deg)'}">${memoShowCompleted?'&#9660;':'&#9654;'}</span> 已完成 (${data.done.length})</div>`;
+    if(memoShowCompleted){
+      completedHtml+=data.done.map(t=>`<div class="memo-todo-item completed"><span class="mti-text">${escHtml(t.text)}</span><span class="mti-remove" onclick="restoreMemoItem('${t.id}')" title="恢复" style="opacity:1">&#8634;</span><span class="mti-remove" onclick="removeMemoItem('${t.id}')" style="opacity:1">&times;</span></div>`).join('');
+    }
+    completedHtml+='</div>';
+  }
+  document.getElementById('memo-completed-container').innerHTML=completedHtml;
+}
+
+function importMemoToTasks() {
+  const data=getMemos();
+  if(!data.todos.length){alert('没有可导入的待办事项');return;}
+  const status=document.getElementById('memo-import-status').value;
+  const month=document.getElementById('memo-import-month').value;
+  let count=0;
+  data.todos.forEach(t=>{
+    allTasks.push({id:'t'+Date.now()+Math.random().toString(36).slice(2,6),owner:currentMember,category:'备忘录导入',detail:t.text,progress:'',status:status,month:month,deadline:'',result:'',attachments:[]});
+    count++;
+  });
+  data.done=data.done.concat(data.todos.map(t=>({...t,completedAt:new Date().toISOString()})));
+  data.todos=[];
+  saveMemos(data);saveData();
+  alert(`已将 ${count} 条待办导入正式任务清单`);
+  renderEmployeeView();renderSidebar();
+}
+
+function escHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+
+/* ========== ATTACHMENT GALLERY ========== */
+function renderAttachGallery() {
+  if(!currentMember) return;
+  const tasks=allTasks.filter(t=>t.owner===currentMember&&t.attachments&&t.attachments.length>0);
+  const el=document.getElementById('emp-attach-gallery');
+  if(!tasks.length){el.innerHTML='<div class="empty-state" style="padding:16px">暂无上传附件</div>';return;}
+  let html='';
+  tasks.forEach(t=>{
+    t.attachments.forEach((a,i)=>{
+      html+=`<div class="attach-gallery-item"><div style="flex:1;min-width:0"><div class="agi-name">${escHtml(a.name)}</div><div class="agi-task">${escHtml(t.detail||'')} | ${(a.size/1024).toFixed(1)}KB</div></div><span class="agi-download" onclick="downloadTaskAttach('${t.id}',${i})">下载</span></div>`;
+    });
+  });
+  el.innerHTML=html;
+}
+
+function downloadTaskAttach(taskId,attachIdx){
+  const task=allTasks.find(t=>t.id===taskId);
+  if(!task||!task.attachments[attachIdx])return;
+  const a=task.attachments[attachIdx];
+  const link=document.createElement('a');link.href=a.data;link.download=a.name;link.click();
+}
+
+function toggleCollapse(bodyId,headerEl){
+  const body=document.getElementById(bodyId);
+  body.classList.toggle('hidden');
+  headerEl.classList.toggle('collapsed');
+}
+
+/* ========== AI SUMMARY ========== */
+async function aiGenerateSummary(){
+  const url=(document.getElementById('ai-api-url').value||'').trim();
+  const key=(document.getElementById('ai-api-key').value||'').trim();
+  const model=document.getElementById('ai-model').value;
+  if(!url||!key){alert('请先填写 AI API 地址和 API Key');return;}
+  localStorage.setItem('canxiu_ai_url',url);
+  localStorage.setItem('canxiu_ai_key',key);
+  localStorage.setItem('canxiu_ai_model',model);
+
+  const baseSummary=document.getElementById('summary-content').textContent;
+  if(!baseSummary){alert('请先生成基础总结');return;}
+
+  const btn=document.getElementById('btn-ai-summary');
+  const origText=btn.innerHTML;
+  btn.innerHTML='<span class="ai-loading"></span> 生成中...';
+  btn.disabled=true;
+
+  try{
+    const resp=await fetch(url.replace(/\/+$/,'')+'/v1/chat/completions',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
+      body:JSON.stringify({
+        model:model,
+        messages:[
+          {role:'system',content:'你是一位专业的项目管理助手。请根据以下工作进度数据，润色并优化为一份专业、条理清晰的工作总结报告。保持中文，语言正式但不过度包装，如实反映工作内容和进展。适当增加总结性评语和工作亮点提炼，可以给出下阶段工作建议。'},
+          {role:'user',content:'请润色以下工作总结：\n\n'+baseSummary}
+        ],
+        temperature:0.7,
+        max_tokens:2000
+      })
+    });
+    if(!resp.ok) throw new Error('API 请求失败: '+resp.status+' '+resp.statusText);
+    const result=await resp.json();
+    const aiText=result.choices?.[0]?.message?.content;
+    if(aiText){
+      document.getElementById('summary-content').textContent=aiText;
+    } else {
+      throw new Error('AI 返回内容为空');
+    }
+  }catch(err){
+    alert('AI 生成失败: '+err.message+'\n\n请检查 API 地址和 Key 是否正确。常见格式：\n- OpenAI: https://api.openai.com\n- DeepSeek: https://api.deepseek.com\n- 通义: https://dashscope.aliyuncs.com/compatible-mode');
+  }finally{
+    btn.innerHTML=origText;
+    btn.disabled=false;
+  }
+}
+
+function loadAIConfig(){
+  const url=localStorage.getItem('canxiu_ai_url')||'';
+  const key=localStorage.getItem('canxiu_ai_key')||'';
+  const model=localStorage.getItem('canxiu_ai_model')||'gpt-4o-mini';
+  if(document.getElementById('ai-api-url'))document.getElementById('ai-api-url').value=url;
+  if(document.getElementById('ai-api-key'))document.getElementById('ai-api-key').value=key;
+  if(document.getElementById('ai-model'))document.getElementById('ai-model').value=model;
+}
+
+/* ========== INIT ========== */
+loadData();renderAll();loadAIConfig();
+</script>
+</body>
+</html>
